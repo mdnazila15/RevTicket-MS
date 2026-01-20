@@ -5,7 +5,7 @@ services:
     image: mysql:8.0
     container_name: revticket-mysql
     environment:
-      MYSQL_ROOT_PASSWORD: 12345
+      MYSQL_ROOT_PASSWORD: Mohammad@1
     ports:
       - "3307:3306"
     volumes:
@@ -13,7 +13,7 @@ services:
     networks:
       - revtickets-network
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p12345"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-pMohammad@1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -72,6 +72,7 @@ services:
       - "8081:8081"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/user_db?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_PASSWORD: Mohammad@1
       SPRING_CLOUD_CONSUL_HOST: consul
     depends_on:
       mysql:
@@ -89,6 +90,7 @@ services:
       - "8082:8082"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/event_db?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_PASSWORD: Mohammad@1
       SPRING_CLOUD_CONSUL_HOST: consul
     depends_on:
       mysql:
@@ -106,6 +108,7 @@ services:
       - "8083:8083"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/booking_db?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_PASSWORD: Mohammad@1
       SPRING_DATA_MONGODB_URI: mongodb://mongo:27017/notification_db
       SPRING_CLOUD_CONSUL_HOST: consul
     depends_on:
@@ -126,6 +129,7 @@ services:
       - "8084:8084"
     environment:
       SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/payment_db?createDatabaseIfNotExist=true
+      SPRING_DATASOURCE_PASSWORD: Mohammad@1
       SPRING_CLOUD_CONSUL_HOST: consul
     depends_on:
       mysql:
@@ -202,7 +206,7 @@ services:
     build: ../monolithic-frontend
     container_name: revticket-frontend
     ports:
-      - "80:80"
+      - "4200:80"
     depends_on:
       api-gateway:
         condition: service_started

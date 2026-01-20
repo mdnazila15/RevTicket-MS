@@ -1,15 +1,16 @@
 package com.revtickets.booking.controller;
 
+import com.revtickets.booking.client.BookingServiceClient;
+import com.revtickets.booking.client.EventServiceClient;
+import com.revtickets.booking.client.UserServiceClient;
 import com.revtickets.booking.model.Booking;
 import com.revtickets.booking.model.Notification;
 import com.revtickets.booking.repository.NotificationRepository;
 import com.revtickets.booking.service.BookingService;
 import com.revtickets.booking.service.EmailService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.client.RestTemplate;
 import java.util.List;
 import java.util.Map;
 
@@ -23,13 +24,16 @@ public class BookingController {
     private EmailService emailService;
     
     @Autowired
-    private RestTemplate restTemplate;
+    private UserServiceClient userServiceClient;
+    
+    @Autowired
+    private EventServiceClient eventServiceClient;
+    
+    @Autowired
+    private BookingServiceClient bookingServiceClient;
     
     @Autowired
     private NotificationRepository notificationRepository;
-    
-    @Value("${user.service.url}")
-    private String userServiceUrl;
 
     @GetMapping
     public ResponseEntity<List<Booking>> getAllBookings() {
@@ -44,12 +48,10 @@ public class BookingController {
         
         try {
             // Get booking details for notification
-            Map<String, Object> bookingDetails = restTemplate.getForObject(
-                "http://booking-service:8083/api/bookings/" + createdBooking.getId() + "/details", Map.class);
+            Map<String, Object> bookingDetails = bookingServiceClient.getBookingDetails(createdBooking.getId());
             
             // Get user details
-            Map<String, Object> user = restTemplate.getForObject(
-                userServiceUrl + "/api/users/" + createdBooking.getUserId(), Map.class);
+            Map<String, Object> user = userServiceClient.getUserById(createdBooking.getUserId());
             
             if (bookingDetails != null && user != null) {
                 // Save notification to MongoDB
@@ -106,16 +108,13 @@ public class BookingController {
         
         try {
             // Get show details
-            Map<String, Object> show = restTemplate.getForObject(
-                "http://event-service:8082/api/shows/" + booking.getShowId(), Map.class);
+            Map<String, Object> show = eventServiceClient.getShowById(booking.getShowId());
             
             // Get event/movie details
-            Map<String, Object> event = restTemplate.getForObject(
-                "http://event-service:8082/api/events/" + show.get("eventId"), Map.class);
+            Map<String, Object> event = eventServiceClient.getEventById(show.get("eventId"));
             
             // Get venue details
-            Map<String, Object> venue = restTemplate.getForObject(
-                "http://event-service:8082/api/venues/" + show.get("venueId"), Map.class);
+            Map<String, Object> venue = eventServiceClient.getVenueById(show.get("venueId"));
             
             // Build complete details
             details.put("bookingId", booking.getId());
@@ -168,11 +167,9 @@ public class BookingController {
             enriched.put("paymentId", booking.getPaymentId());
             
             try {
-                Map<String, Object> show = restTemplate.getForObject(
-                    "http://event-service:8082/api/shows/" + booking.getShowId(), Map.class);
+                Map<String, Object> show = eventServiceClient.getShowById(booking.getShowId());
                 if (show != null) {
-                    Map<String, Object> event = restTemplate.getForObject(
-                        "http://event-service:8082/api/events/" + show.get("eventId"), Map.class);
+                    Map<String, Object> event = eventServiceClient.getEventById(show.get("eventId"));
                     if (event != null) {
                         enriched.put("movieName", event.get("title"));
                     }
@@ -199,17 +196,13 @@ public class BookingController {
         bookingService.cancelBooking(id);
         
         try {
-            Map<String, Object> user = restTemplate.getForObject(
-                userServiceUrl + "/api/users/" + booking.getUserId(), Map.class);
+            Map<String, Object> user = userServiceClient.getUserById(booking.getUserId());
             
-            Map<String, Object> show = restTemplate.getForObject(
-                "http://event-service:8082/api/shows/" + booking.getShowId(), Map.class);
+            Map<String, Object> show = eventServiceClient.getShowById(booking.getShowId());
             
-            Map<String, Object> event = restTemplate.getForObject(
-                "http://event-service:8082/api/events/" + show.get("eventId"), Map.class);
+            Map<String, Object> event = eventServiceClient.getEventById(show.get("eventId"));
             
-            Map<String, Object> venue = restTemplate.getForObject(
-                "http://event-service:8082/api/venues/" + show.get("venueId"), Map.class);
+            Map<String, Object> venue = eventServiceClient.getVenueById(show.get("venueId"));
             
             if (user != null && event != null && show != null && venue != null) {
                 System.out.println("🔔 SENDING CANCELLATION EMAIL...");

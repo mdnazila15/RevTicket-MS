@@ -1,12 +1,11 @@
 package com.revtickets.auth.service;
 
+import com.revtickets.auth.client.UserServiceClient;
 import com.revtickets.auth.config.JwtTokenUtil;
 import com.revtickets.auth.dto.*;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 import java.util.*;
 
 @Service
@@ -15,10 +14,8 @@ public class AuthService {
     private PasswordEncoder passwordEncoder;
     @Autowired
     private JwtTokenUtil jwtTokenUtil;
-    @Value("${user.service.url}")
-    private String userServiceUrl;
-    
-    private final RestTemplate restTemplate = new RestTemplate();
+    @Autowired
+    private UserServiceClient userServiceClient;
 
     public Map<String, Object> login(AuthRequest request) {
         try {
@@ -26,8 +23,7 @@ public class AuthService {
                 "email", request.getEmail(),
                 "password", request.getPassword()
             );
-            Map<String, Object> user = restTemplate.postForObject(
-                userServiceUrl + "/api/users/validate", credentials, Map.class);
+            Map<String, Object> user = userServiceClient.validateUser(credentials);
             if (user == null) throw new RuntimeException("Invalid credentials");
             String token = jwtTokenUtil.generateToken(
                 (String) user.get("email"), (String) user.get("role"));
@@ -39,8 +35,7 @@ public class AuthService {
 
     public Map<String, Object> signup(SignupRequest request) {
         try {
-            Map<String, Object> user = restTemplate.postForObject(
-                userServiceUrl + "/api/users", request, Map.class);
+            Map<String, Object> user = userServiceClient.createUser(request);
             String token = jwtTokenUtil.generateToken(
                 (String) user.get("email"), (String) user.get("role"));
             return Map.of("token", token, "user", user);
@@ -57,10 +52,8 @@ public class AuthService {
         try {
             System.out.println("\n========== RESET PASSWORD ==========");
             System.out.println("Email: " + email);
-            System.out.println("User Service URL: " + userServiceUrl);
             
-            Map<String, Object> user = restTemplate.getForObject(
-                userServiceUrl + "/api/users/email/" + email, Map.class);
+            Map<String, Object> user = userServiceClient.getUserByEmail(email);
             if (user == null) throw new RuntimeException("User not found");
             
             System.out.println("User found: " + user.get("id"));
@@ -68,8 +61,7 @@ public class AuthService {
             Map<String, String> updateData = Map.of(
                 "password", newPassword
             );
-            restTemplate.put(
-                userServiceUrl + "/api/users/" + user.get("id") + "/password", updateData);
+            userServiceClient.updateUserPassword(user.get("id"), updateData);
             
             System.out.println("✅ Password reset successful");
             System.out.println("========== RESET PASSWORD END ==========\n");
@@ -116,8 +108,7 @@ public class AuthService {
             Map<String, Object> user;
             try {
                 System.out.println("Checking if user exists: " + email);
-                user = restTemplate.getForObject(
-                    userServiceUrl + "/api/users/email/" + email, Map.class);
+                user = userServiceClient.getUserByEmail(email);
                 System.out.println("User found: " + user.get("id"));
             } catch (Exception e) {
                 System.out.println("User not found, creating new user");
@@ -128,8 +119,7 @@ public class AuthService {
                 newUser.put("phone", "");
                 newUser.put("role", "USER");
                 
-                user = restTemplate.postForObject(
-                    userServiceUrl + "/api/users", newUser, Map.class);
+                user = userServiceClient.createUser(newUser);
                 System.out.println("New user created: " + user.get("id"));
             }
             
